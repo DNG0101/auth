@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 process.env.DB = ":memory:";
 process.env.TEST_MAIL = "1";
 const { start, serve, origin, outbox, run } = await import("../server.js");
-test("Verification, slug ownership, reset and revocation", async (t) => {
-  const server = start(serve());
-  t.after(() => new Promise(resolve=>server.close(resolve)));
+const server=start(serve());
+test.after(()=>new Promise(resolve=>server.close(resolve)));
+test("Verification, slug ownership, reset and revocation", async () => {
+
   const email = "private@example.invalid",
     password = crypto.randomUUID(),
     data = { name: "Test Shop", email, password, remember: true };
@@ -84,8 +85,8 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   await call("me", {}, 401);
 });
 
-test("Independent browsers, public registry, session boundaries and revocation", async (t)=>{
-  const server=start(serve());t.after(()=>new Promise(resolve=>server.close(resolve)));
+test("Independent browsers, public registry, session boundaries and revocation", async ()=>{
+
   const email="cross-browser@example.invalid",password=crypto.randomUUID(),data={name:"Cross Browser Shop",email,password,remember:true};
   let cookie="";
   async function call(op,b={},status=200){
