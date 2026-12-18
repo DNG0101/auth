@@ -78,3 +78,56 @@ export async function verifyShop(slug,nonce,publicKey,signature){
   return crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,bytes(signature),enc.encode(JSON.stringify(["smart-print-pilot-v1",slug,nonce])));
  }catch{return false;}
 }
+
+export async function exportShopBackup(slug){
+ const row=await getShop(slug);
+ if(!row)throw Error("Shop not found.");
+ return JSON.stringify({format:"smart-print-private-backup-v1",shop:row});
+}
+export async function restoreShopBackup(raw,email,pass,expectedSlug=null){
+ if(typeof raw!=="string"||raw.length>8192)throw Error("Invalid shop backup.");
+ let parsed;try{parsed=JSON.parse(raw);}catch{throw Error("Invalid shop backup.");}
+ const r=parsed?.shop;
+ if(parsed?.format!=="smart-print-private-backup-v1"||!r||!pilotSlug.test(r.slug)||(expectedSlug&&r.slug!==expectedSlug)||
+ typeof r.name!=="string"||r.name.length<2||r.name.length>45||typeof r.email!=="string"||!emailPattern.test(r.email)||r.email!==String(email).trim().toLowerCase()||
+ !/^[a-f0-9]{32}$/.test(r.salt)||! /^[a-f0-9]{24}$/.test(r.iv)||typeof r.wrapped!=="string"||! /^(?:[a-f0-9]{2}){80,512}$/.test(r.wrapped)||!await matchesShop(r.slug,r.publicKey))throw Error("Backup does not match this shop or test email.");
+ try{
+  const material=await encryptionKey(pass,bytes(r.salt));
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(r.iv),additionalData:aad(r.slug)},material,bytes(r.wrapped));
+  const key=await crypto.subtle.importKey("pkcs8",clear,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+  const nonce=hex(crypto.getRandomValues(new Uint8Array(16)));
+  if(!await verifyShop(r.slug,nonce,r.publicKey,await signChallenge({slug:r.slug,key},nonce)))throw Error("Key mismatch");
+ }catch{throw Error("Incorrect backup passphrase or damaged backup.");}
+ const row={slug:r.slug,name:r.name,email:r.email,publicKey:r.publicKey,salt:r.salt,iv:r.iv,wrapped:r.wrapped,created:Number.isFinite(r.created)?r.created:Date.now()};
+ const old=await getShop(r.slug);
+ if(old&&(old.publicKey!==r.publicKey||old.email!==r.email))throw Error("Conflicting local shop account.");
+ await operate("shops","readwrite",s=>s.put(row));
+ return {slug:row.slug,name:row.name};
+}
+const publicMessage=r=>enc.encode(JSON.stringify(["smart-print-public-shop-v1",r.slug,r.name,r.publicKey]));
+export async function exportPublicShop(slug,pass){
+ const row=await getShop(slug);if(!row)throw Error("Shop not found.");
+ let key;
+ try{
+  const material=await encryptionKey(pass,bytes(row.salt));
+  const clear=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(row.iv),additionalData:aad(slug)},material,bytes(row.wrapped));
+  key=await crypto.subtle.importKey("pkcs8",clear,{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
+ }catch{throw Error("Incorrect test passphrase.");}
+ const data={slug:row.slug,name:row.name,publicKey:row.publicKey};
+ return {...data,signature:hex(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},key,publicMessage(data)))};
+}
+export async function verifyPublicShop(r){
+ if(!r||Object.keys(r).sort().join(",")!=="name,publicKey,signature,slug"||typeof r.name!=="string"||r.name.length<2||r.name.length>45||!await matchesShop(r.slug,r.publicKey)||typeof r.signature!=="string"||! /^[a-f0-9]{128}$/.test(r.signature))return false;
+ try{
+  const key=await crypto.subtle.importKey("raw",bytes(r.publicKey),{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+  return crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,bytes(r.signature),publicMessage(r));
+ }catch{return false;}
+}
+export async function publicShops(){
+ const response=await fetch(new URL("./registry.json",import.meta.url),{cache:"no-store"});
+ if(!response.ok)throw Error("Shared directory unavailable.");
+ const result=await response.json();
+ if(result?.version!==1||!Array.isArray(result.shops)||result.shops.length>5000)throw Error("Invalid shared directory.");
+ const rows=[];for(const r of result.shops)if(await verifyPublicShop(r))rows.push({slug:r.slug,name:r.name,publicKey:r.publicKey});
+ return rows;
+}
