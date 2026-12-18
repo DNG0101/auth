@@ -1,1 +1,36 @@
-# auth
+# Smart Print · Merchant identity
+
+[Printing application](https://github.com/DNG0101/smart-print) · [Deployment and acceptance report](https://github.com/DNG0101/smart-print/blob/main/README.md)
+
+This is the authoritative merchant registry and account UI. Use Node 24.24 or newer in the Node 24 line. Clone both projects as sibling folders named auth and smart-print. Run npm ci in each and npm start from smart-print. Open [the local introduction](http://127.0.0.1:3100/auth/). Running this repository alone supplies only account routes. Run npm test here for the isolated authentication suite.
+
+## Account lifecycle
+
+1. Open /auth/?account=create. Use a unique email and a password of 12–128 characters. Duplicate names receive numeric slug suffixes. The UUID remains the business identity.
+2. Confirm the email link before signing in. For private loopback development without SMTP, registration activates immediately and reset mail cannot be delivered. Use only synthetic accounts locally. Automated tests capture links in memory.
+3. Use /auth/?account=profile to download or copy the shop links and QR codes. Only the customer QR belongs on the counter. Contact and hours are public to link holders. Listing the shop in /auth/?account=existing is optional.
+4. Use the signed-in devices list to revoke sessions. Resetting the password revokes all devices. The admin email must be a verified account with a fresh sign-in in the last 15 minutes. Review /auth/?account=admin before suspending an account. Suspension invalidates existing sessions.
+
+## Contract v1
+
+Same-origin JSON POST under /api/v1/auth/. Send the exact configured Origin. Responses are JSON. Failure includes error and reference. No bearer credentials belong in browser storage.
+
+| Action | Input and result |
+|---|---|
+| create | name, email, password → activation instructions |
+| verify-email / reset-password | code from the fragment, plus password for reset → single-use confirmation |
+| forgot-password / resend | email → generic response |
+| login | email, password, optional shop slug and remember boolean → slug and HttpOnly cookie |
+| me / settings | session profile, or update public contact, hours and listed |
+| existing | up to 500 opted-in shops |
+| qr | customer or merchant role → PNG data URL |
+| revoke / logout | device identifier or all, or end current session |
+| admin | list accounts or send id and active boolean |
+
+The printing process imports serve, session, shop and the database primitives directly. There is one trusted runtime and no second password store. The shops table holds UUID, unique slug and email, scrypt digest with random salt, public fields and account status. Sessions and email codes store SHA-256 digests of random secrets. SQLite schema creation runs at startup. Trusted sessions renew on profile access after half their idle lifetime, bounded by absolute expiry. Default limits are 30 and 90 days. Ordinary sessions use browser-session cookies with an eight-hour server limit.
+
+## Operations
+
+Use a private .env outside Git. Configure the paired host as explained in smart-print. HTTPS requires SMTP_URL and MAIL_FROM. Use TLS mail transport and a controlled sender domain. Set ADMIN_EMAIL in lowercase to a mailbox under your control. Do not reuse development databases in production. Reserve memory for two concurrent scrypt calculations at about 128 MiB each, plus the application and proxy. Rate limits live in one process. Configure upstream throttling and overwrite X-Real-IP at the trusted proxy.
+
+Run Platform checks after changes. The workflow tests the sibling project too. Deployment is opt-in and depends on the environment described in smart-print. No third-party mail or live production deployment was tested here. MFA, passkeys, suspicious-login alerts and independent security review remain outstanding.

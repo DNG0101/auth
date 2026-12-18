@@ -14,13 +14,15 @@ import mail from "nodemailer";
 import QR from "qrcode";
 process.umask(0o077);
 const env = process.env,
-  prod = env.NODE_ENV === "production";
+  prod =
+    env.NODE_ENV === "production" ||
+    Boolean(env.ORIGIN?.startsWith("https://"));
 export const origin = env.ORIGIN || "http://127.0.0.1:3100";
 const secure = origin.startsWith("https://");
 if (
   new URL(origin).origin !== origin ||
   (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ||
-  (prod && (!secure || !env.SMTP_URL || !env.MAIL_FROM))
+  ((prod || secure) && (!secure || !env.SMTP_URL || !env.MAIL_FROM))
 )
   throw Error("Check ORIGIN and mail configuration");
 const smtp = env.SMTP_URL ? mail.createTransport(env.SMTP_URL) : null;
