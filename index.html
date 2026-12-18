@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Smart Print · Explore the workflow</title>
+    <link rel="stylesheet" href="./public/style.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./">◩ Smart Print</a>
+      <nav>
+        <a href="?account=existing">Sample shops</a
+        ><a href="?account=create">Shop setup</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <span class="tag">INTERACTIVE DEMO</span>
+        <h1>From document to pickup.</h1>
+        <p id="intro">
+          Explore a print shop from both sides. Try a quote, then follow a
+          sample order through the queue.
+        </p>
+        <div class="row">
+          <a class="btn" href="../smart-print/?customer=venkateshwara-xerox"
+            >Try a customer quote →</a
+          ><a href="../smart-print/?merchant=venkateshwara-xerox"
+            >Explore the merchant queue</a
+          >
+        </div>
+      </div>
+      <section id="shops">
+        <h2>Sample shops</h2>
+        <p>Choose a shop to see its customer and merchant links.</p>
+        <div class="grid">
+          <article>
+            <h3>Venkateshwara Xerox</h3>
+            <div class="row">
+              <a href="../smart-print/?customer=venkateshwara-xerox">Customer</a
+              ><a href="../smart-print/?merchant=venkateshwara-xerox"
+                >Merchant</a
+              >
+            </div>
+          </article>
+          <article>
+            <h3>Sai Xerox</h3>
+            <div class="row">
+              <a href="../smart-print/?customer=sai-xerox">Customer</a
+              ><a href="../smart-print/?merchant=sai-xerox">Merchant</a>
+            </div>
+          </article>
+        </div>
+      </section>
+      <details id="setup">
+        <summary>How merchant setup works</summary>
+        <ol>
+          <li>Register the shop on the secure service and verify its email.</li>
+          <li>
+            Sign in and download the customer QR code. Keep the merchant link
+            for staff.
+          </li>
+          <li>Set rates and open the queue on the receiving device.</li>
+        </ol>
+      </details>
+      <p>
+        Public preview only. Account creation, sign-in and document uploads are
+        unavailable here. No real orders are placed.
+      </p>
+    </main>
+    <footer>
+      <a href="https://github.com/DNG0101/smart-print#local-launch"
+        >Run the full app locally</a
+      >
+    </footer>
+    <script>
+      const route = new URLSearchParams(location.search).get("account");
+      if (route === "create" || route === "settings")
+        document.querySelector("#setup").open = true;
+      if (route && route !== "existing") {
+        document.querySelector("h1").textContent =
+          route === "create"
+            ? "Set up a print shop."
+            : "Account services are offline.";
+        document.querySelector("#intro").textContent =
+          "This preview does not accept credentials. You can explore both sides of a sample shop below.";
+      }
+      if (route === "existing")
+        document.querySelector("h1").textContent = "Choose a sample shop.";
+    </script>
+  </body>
+</html>
