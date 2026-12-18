@@ -223,6 +223,17 @@ async function auth(op, b, req, res) {
         publicFields +
         " from shops where verified and active and listed order by name limit 500",
     );
+  if (op === "existing-private") {
+    const u = session(req);
+    const fields = "id,slug,name,email,verified,active,created,lastLogin,listed";
+    const isAdmin = u.email === env.ADMIN_EMAIL && now - u.start < 900000;
+    return {
+      scope: isAdmin ? "administrator" : "own",
+      accounts: isAdmin
+        ? all("select " + fields + " from shops order by created desc limit 500")
+        : all("select " + fields + " from shops where id=?", u.id),
+    };
+  }
   if (["create", "login", "forgot-password", "resend"].includes(op)) {
     limit(req.client + "identity", 25, 900000);
     limit(hash(email) + op, 8, 900000);

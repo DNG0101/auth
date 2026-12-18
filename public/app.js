@@ -62,6 +62,40 @@ async function show() {
           )
           .join("") || "<p>No matching public shops. Ask for a shop link.</p>");
     input.oninput();
+    const accountSection = document.createElement("section");
+    main.append(accountSection);
+    try {
+      const listing = await api("existing-private");
+      const heading = document.createElement("h2");
+      heading.textContent = listing.scope === "administrator" ? "Registered merchant accounts" : "Your registered merchant account";
+      accountSection.append(heading);
+      for (const account of listing.accounts) {
+        const row = document.createElement("article");
+        const title = document.createElement("h3");
+        title.textContent = account.name;
+        const details = document.createElement("p");
+        details.textContent = account.email + " · " + (account.active ? "Active" : "Suspended") + " · " + (account.verified ? "Verified" : "Unverified");
+        row.append(title,details);
+        if (account.active && account.verified) {
+          for (const role of ["customer","merchant"]) {
+            const link = document.createElement("a");
+            link.href = portal(account.slug,role);
+            link.textContent = role === "customer" ? "Customer portal" : "Merchant dashboard";
+            row.append(link,document.createTextNode(" · "));
+          }
+        }
+        accountSection.append(row);
+      }
+      const profile = document.createElement("a");
+      profile.href = listing.scope === "administrator" ? "?account=admin" : "?account=profile";
+      profile.textContent = "Manage accounts";
+      accountSection.append(profile);
+    } catch {
+      const link = document.createElement("a");
+      link.href = "?account=login";
+      link.textContent = "Sign in to view your registered account";
+      accountSection.append(link);
+    }
     return;
   }
   const titles = {
@@ -102,7 +136,16 @@ async function show() {
           location.href = shop
             ? portal(r.slug, "merchant")
             : "?account=profile";
-        else form.querySelector("output").textContent = r.message;
+        else {
+          const output = form.querySelector("output");
+          output.textContent = r.message;
+          if (["create","verify-email","reset-password"].includes(op)) {
+            const next = document.createElement("a");
+            next.href = "?account=login";
+            next.textContent = op === "create" ? "Sign in after verification" : "Continue to merchant login";
+            output.append(document.createElement("br"),next);
+          }
+        }
       } catch (e) {
         form.querySelector("output").textContent = e.message;
       } finally {

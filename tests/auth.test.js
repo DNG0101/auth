@@ -27,6 +27,7 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   await call("create", data, 403, "https://invalid.example");
   await call("create", { ...data, password: "a" }, 400);
   await call("create", data);
+  await call("existing-private", {}, 401);
   await call("login", data, 401);
   const code = outbox.get(email).split("#")[1];
   await call("verify-email", { code });
@@ -37,6 +38,11 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   const me = await call("me");
   assert.equal(me.slug, "test-shop");
   assert(!me.digest);
+  const own = await call("existing-private");
+  assert.equal(own.scope, "own");
+  assert.equal(own.accounts.length, 1);
+  assert.equal(own.accounts[0].email, email);
+  for (const forbidden of ["password","digest","salt"]) assert(!Object.hasOwn(own.accounts[0], forbidden));
   const oldCookie = cookie;
   const nearExpiry = Date.now() + 60_000;
   run("update sessions set expires=? where device=?", nearExpiry, me.device);
