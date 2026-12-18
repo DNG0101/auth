@@ -12,8 +12,11 @@ async function showLiveService() {
   const params = new URLSearchParams(location.search);
   if (isAuth) {
     const account = params.get("account");
-    if (["create", "existing", "login", "profile"].includes(account))
+    if (["create", "existing", "login", "profile", "settings", "forgot-password", "resend"].includes(account))
       target.searchParams.set("account", account);
+    const shop = params.get("shop");
+    if (account === "login" && shop && /^[a-z0-9-]{1,90}$/.test(shop))
+      target.searchParams.set("shop", shop);
   } else {
     for (const role of ["customer", "merchant"]) {
       const slug = params.get(role);

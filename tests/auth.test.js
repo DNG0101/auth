@@ -69,6 +69,7 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
     password: newPass,
   });
   await call("me", {}, 401);
+  await call("login", data, 401);
   await call("login", { ...data, password: newPass });
   await call("revoke", { device: "all" });
   await call("me", {}, 401);

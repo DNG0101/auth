@@ -254,7 +254,7 @@ async function auth(op, b, req, res) {
       return { slug: u.slug };
     }
     const response = {
-      message: "If eligible, check your email for a link valid for one hour.",
+      message: "If eligible, check your email for a link valid for one hour. If it does not arrive, use Resend verification or Forgot password.",
     };
     if (op === "create") {
       const name = String(b.name || "").trim();
@@ -303,13 +303,21 @@ async function auth(op, b, req, res) {
       );
     check(c, "Link invalid or expired");
     const d = op === "reset-password" ? await derive(b.password, salt) : null;
-    check(
-      run("delete from codes where key=? and expires>?", k, Date.now()).changes,
-    );
-    if (d) {
-      run("delete from sessions where id=?", c.id);
-      run("update shops set salt=?,digest=? where id=?", salt, d, c.id);
-    } else run("update shops set verified=1 where id=?", c.id);
+    db.exec("begin immediate");
+    try {
+      check(
+        run("delete from codes where key=? and expires>?", k, Date.now()).changes,
+        "Link invalid or expired",
+      );
+      if (d) {
+        run("delete from sessions where id=?", c.id);
+        run("update shops set salt=?,digest=? where id=?", salt, d, c.id);
+      } else run("update shops set verified=1 where id=?", c.id);
+      db.exec("commit");
+    } catch (e) {
+      db.exec("rollback");
+      throw e;
+    }
     return { message: "Success. Sign in to continue." };
   }
   if (op === "logout") {

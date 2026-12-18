@@ -76,6 +76,8 @@ async function show() {
     const pass = ["create", "login", "reset-password"].includes(op);
     main.innerHTML = `<section class="narrow"><h1>${titles[op]}</h1>${esc(shop)}<form>${op === "create" ? "<label>Shop name<input name=name required minlength=2 maxlength=80></label>" : ""}${!["verify-email", "reset-password"].includes(op) ? "<label>Email<input type=email name=email required></label>" : ""}${pass ? "<label>Password · 12–128 characters<input type=password name=password minlength=12 maxlength=128 required></label>" : ""}${op === "login" ? "<label><input type=checkbox name=remember checked> Remember me on this trusted device</label>" : ""}<button class=primary>${titles[op]}</button><output></output></form><p><a href="?account=login">Sign in</a> · <a href="?account=create">Register</a></p><a href="?account=forgot-password">Forgot password?</a> · <a href="?account=resend">Resend link</a></section>`;
     const form = main.querySelector("form");
+    if (form.elements.email) form.elements.email.autocomplete = "email";
+    if (op === "login" && form.elements.password) form.elements.password.autocomplete = "current-password";
     if (op === "create" || op === "reset-password") {
       const label = document.createElement("label");
       label.innerHTML =

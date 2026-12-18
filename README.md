@@ -45,3 +45,5 @@ For the local full app, the profile can change its display name without changing
 ## Connect the public preview to an existing live deployment
 
 After the paired HTTPS service passes its production checks, set `origin` in `deployment.json` to its exact HTTPS origin (no trailing slash or path). Both Pages previews will then show an explicit link to the actual service, preserving supported account/customer/merchant routes. Leave it null until a real host exists. The previews never collect live credentials or documents, and no secrets belong in this file.
+
+Password resets consume the one-time code, replace the password digest and revoke existing sessions in one SQLite transaction. The Pages live-service link also preserves supported account recovery routes and the merchant slug for login. Real reset and verification links must always originate from the configured HTTPS backend.
