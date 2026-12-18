@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+process.env.DB = ":memory:";
+process.env.TEST_MAIL = "1";
+const { start, serve, origin, outbox, run } = await import("../server.js");
+test("Verification, slug ownership, reset and revocation", async (t) => {
+  const server = start(serve());
+  t.after(() => server.close());
+  const email = "private@example.invalid",
+    password = crypto.randomUUID(),
+    data = { name: "Test Shop", email, password, remember: true };
+  let cookie = "";
+  async function call(op, b = {}, status = 200, site = origin) {
+    const r = await fetch(origin + "/api/v1/auth/" + op, {
+      method: "POST",
+      headers: { origin: site, cookie, "content-type": "application/json" },
+      body: JSON.stringify(b),
+    });
+    assert.equal(r.status, status, op);
+    if (r.headers.has("set-cookie")) {
+      const value = r.headers.get("set-cookie");
+      assert.match(value, /HttpOnly/);
+      cookie = value.split(";")[0];
+    }
+    return r.json();
+  }
+  await call("create", data, 403, "https://invalid.example");
+  await call("create", { ...data, password: "a" }, 400);
+  await call("create", data);
+  await call("login", data, 401);
+  const code = outbox.get(email).split("#")[1];
+  await call("verify-email", { code });
+  await call("verify-email", { code }, 400);
+  await call("login", { ...data, shop: "other" }, 401);
+  await call("login", { ...data, password: crypto.randomUUID() }, 401);
+  await call("login", data);
+  const me = await call("me");
+  assert.equal(me.slug, "test-shop");
+  assert(!me.digest);
+  await call("settings", { listed: true, hours: "9–5", contact: "" });
+  assert(!JSON.stringify(await call("existing")).includes(email));
+  await call("forgot-password", { email });
+  const newPass = crypto.randomUUID();
+  await call("reset-password", {
+    code: outbox.get(email).split("#")[1],
+    password: newPass,
+  });
+  await call("me", {}, 401);
+  await call("login", { ...data, password: newPass });
+  await call("revoke", { device: "all" });
+  await call("me", {}, 401);
+  await call("login", { ...data, password: newPass });
+  run("update shops set active=0");
+  await call("me", {}, 401);
+});
