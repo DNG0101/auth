@@ -22,10 +22,20 @@ const secure = origin.startsWith("https://");
 if (
   new URL(origin).origin !== origin ||
   (!secure && !/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) ||
-  ((prod || secure) && (!secure || !env.SMTP_URL || !env.MAIL_FROM))
+  ((prod || secure) &&
+    (!secure || (!env.SMTP_URL && !env.RESEND_API_KEY) || !env.MAIL_FROM))
 )
   throw Error("Check ORIGIN and mail configuration");
 const smtp = env.SMTP_URL ? mail.createTransport(env.SMTP_URL) : null;
+const localSignup =
+  !prod && !smtp && !env.RESEND_API_KEY && env.TEST_MAIL !== "1";
+if (
+  env.BIND_PUBLIC === "1" &&
+  (!prod || !secure || !env.DB || env.DB === ":memory:")
+)
+  throw Error(
+    "Public binding requires persistent storage and production HTTPS",
+  );
 export const db = new DatabaseSync(env.DB || "private.sqlite");
 db.exec(`pragma journal_mode=WAL;
 create table if not exists shops(id text primary key, slug text unique, name text, email text unique, salt text, digest blob, verified integer, active integer default 1, created integer, lastLogin integer, contact text default '', hours text default '', listed integer default 0);
@@ -145,7 +155,28 @@ async function dispatch(user, purpose) {
       subject: "Smart Print • " + purpose,
       text,
     });
-  else if (env.TEST_MAIL === "1" && !prod) outbox.set(user.email, text);
+  else if (env.RESEND_API_KEY) {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + env.RESEND_API_KEY,
+      },
+      body: JSON.stringify({
+        from: env.MAIL_FROM,
+        to: [user.email],
+        subject: "Smart Print • " + purpose,
+        text,
+      }),
+    });
+    check(
+      response.ok,
+      "Email delivery unavailable. Please try again later.",
+      503,
+    );
+  } else if (env.TEST_MAIL === "1" && !prod) outbox.set(user.email, text);
 }
 export const outbox = new Map();
 export const publicFields = "id,name,slug,hours,contact";
@@ -228,11 +259,10 @@ async function auth(op, b, req, res) {
         email,
         salt,
         digest,
-        +(!smtp && env.TEST_MAIL !== "1"),
+        +localSignup,
         now,
       );
-      if (!smtp && env.TEST_MAIL !== "1")
-        return { message: "Local mode • You can sign in now." };
+      if (localSignup) return { message: "Local mode • You can sign in now." };
       await dispatch({ id, email }, "verify-email");
     } else if (
       u &&
@@ -350,6 +380,11 @@ export function serve(print, assets = {}) {
         "; style-src 'self' 'unsafe-inline'",
     );
     try {
+      if (req.url === "/healthz" && req.method === "GET") {
+        one("select 1");
+        res.end("ok");
+        return;
+      }
       check(req.headers.host === new URL(origin).host);
       const path = new URL(req.url, origin).pathname;
       if (req.method === "GET") {
@@ -414,6 +449,9 @@ export function serve(print, assets = {}) {
   });
 }
 export function start(server) {
-  return server.listen(Number(env.PORT || 3100), "127.0.0.1");
+  return server.listen(
+    Number(env.PORT || 3100),
+    env.BIND_PUBLIC === "1" ? "0.0.0.0" : "127.0.0.1",
+  );
 }
 if (import.meta.main && isMainThread) start(serve());

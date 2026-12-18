@@ -31,6 +31,6 @@ The printing process imports serve, session, shop and the database primitives di
 
 ## Operations
 
-Use a private .env outside Git. Configure the paired host as explained in smart-print. HTTPS requires SMTP_URL and MAIL_FROM. Use TLS mail transport and a controlled sender domain. Set ADMIN_EMAIL in lowercase to a mailbox under your control. Do not reuse development databases in production. Reserve memory for two concurrent scrypt calculations at about 128 MiB each, plus the application and proxy. Rate limits live in one process. Configure upstream throttling and overwrite X-Real-IP at the trusted proxy.
+Use a private .env outside Git. Configure the paired host as explained in smart-print. HTTPS requires MAIL_FROM and either SMTP_URL or RESEND_API_KEY. SMTP takes precedence when both are present. Use TLS mail transport and a controlled sender domain. Set ADMIN_EMAIL in lowercase to a mailbox under your control. Do not reuse development databases in production. Reserve memory for two concurrent scrypt calculations at about 128 MiB each, plus the application and proxy. Rate limits live in one process. Configure upstream throttling and overwrite X-Real-IP at the trusted proxy.
 
 Run Platform checks after changes. The workflow tests the sibling project too. Deployment is opt-in and depends on the environment described in smart-print. No third-party mail or live production deployment was tested here. MFA, passkeys, suspicious-login alerts and independent security review remain outstanding.
