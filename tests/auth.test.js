@@ -5,7 +5,7 @@ process.env.TEST_MAIL = "1";
 const { start, serve, origin, outbox, run } = await import("../server.js");
 test("Verification, slug ownership, reset and revocation", async (t) => {
   const server = start(serve());
-  t.after(() => server.close());
+  t.after(() => new Promise(resolve=>server.close(resolve)));
   const email = "private@example.invalid",
     password = crypto.randomUUID(),
     data = { name: "Test Shop", email, password, remember: true };
@@ -82,4 +82,43 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   await call("login", { ...data, password: newPass });
   run("update shops set active=0");
   await call("me", {}, 401);
+});
+
+test("Independent browsers, public registry, session boundaries and revocation", async (t)=>{
+  const server=start(serve());t.after(()=>new Promise(resolve=>server.close(resolve)));
+  const email="cross-browser@example.invalid",password=crypto.randomUUID(),data={name:"Cross Browser Shop",email,password,remember:true};
+  let cookie="";
+  async function call(op,b={},status=200){
+    const r=await fetch(origin+"/api/v1/auth/"+op,{method:"POST",headers:{origin,cookie,"content-type":"application/json"},body:JSON.stringify(b)});
+    assert.equal(r.status,status,op);
+    const set=r.headers.get("set-cookie");if(set)cookie=set.split(";")[0];
+    return r.json();
+  }
+  await call("create",data);
+  await call("verify-email",{code:outbox.get(email).split("#")[1]});
+  await call("login",data);
+  const a=cookie,me=await call("me");
+  await call("settings",{listed:true,hours:"9–5",contact:""});
+  cookie="";
+  const directory=await call("existing");
+  const listed=directory.find(x=>x.slug===me.slug);assert(listed);
+  assert.deepEqual(Object.keys(listed).sort(),["contact","hours","id","name","slug"]);
+  await call("existing-private",{},401);
+  await call("login",{...data,shop:me.slug});
+  const b=cookie,other=await call("me");
+  assert.notEqual(a,b);assert.notEqual(me.device,other.device);
+  assert.equal(other.id,me.id);assert.equal(other.slug,me.slug);
+  assert.equal(other.sessions.length,2);
+  cookie=b+"; "+b;await call("me",{},401);
+  cookie=b;await call("revoke",{device:me.device});
+  cookie=a;await call("me",{},401);
+  cookie=b;await call("me");
+  run("update sessions set start=? where device=?",Date.now()-91*86400000,other.device);
+  await call("me",{},401);
+  cookie="";await call("login",data);const resetA=cookie;
+  cookie="";await call("login",data);const resetB=cookie;
+  await call("forgot-password",{email});
+  await call("reset-password",{code:outbox.get(email).split("#")[1],password:crypto.randomUUID()});
+  cookie=resetA;await call("me",{},401);
+  cookie=resetB;await call("me",{},401);
 });

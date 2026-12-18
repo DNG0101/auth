@@ -56,18 +56,18 @@ const secret = () => randomBytes(32).toString("hex"),
 const idle = Number(env.IDLE_DAYS || 30) * day,
   absolute = Number(env.MAX_DAYS || 90) * day;
 check(idle > 0 && absolute >= idle && Number.isFinite(absolute));
-const sessionToken = (req) =>
-  (req.headers.cookie || "")
-    .split(";")
-    .map((part) => part.trim())
-    .find((part) => part.startsWith(cookie + "="))
-    ?.slice(cookie.length + 1) || "";
+const sessionToken = (req) => {
+  const values=(req.headers.cookie || "").split(";").map(part=>part.trim())
+    .filter(part=>part.startsWith(cookie+"="));
+  const token=values.length===1?values[0].slice(cookie.length+1):"";
+  return /^[a-f0-9]{64}$/.test(token)?token:"";
+};
 const key = (req) => hash(sessionToken(req));
 export function session(req, slug) {
+  const now=Date.now();
   const user = one(
-    "select shops.*,device,start,trusted,expires from sessions join shops using(id) where key=? and expires>? and verified and active",
-    key(req),
-    Date.now(),
+    "select shops.*,device,start,trusted,expires from sessions join shops using(id) where key=? and expires>? and start<=? and start>? and (trusted=1 or start>?) and verified and active",
+    key(req),now,now,now-absolute,now-8*hour,
   );
   check(
     user && (!slug || user.slug === slug),
@@ -252,7 +252,7 @@ async function auth(op, b, req, res) {
           u.verified &&
           (!b.shop || u.slug === b.shop) &&
           one(
-            "select id from shops where id=? and digest=? and active",
+            "select id from shops where id=? and digest=? and active and verified",
             u.id,
             digest,
           ),
@@ -317,9 +317,10 @@ async function auth(op, b, req, res) {
     db.exec("begin immediate");
     try {
       check(
-        run("delete from codes where key=? and expires>?", k, Date.now()).changes,
+        run("delete from codes where key=? and id=? and purpose=? and expires>?", k,c.id,op,Date.now()).changes,
         "Link invalid or expired",
       );
+      check(one("select id from shops where id=? and active",c.id),"Account unavailable",403);
       if (d) {
         run("delete from sessions where id=?", c.id);
         run("update shops set salt=?,digest=? where id=?", salt, d, c.id);
@@ -399,8 +400,10 @@ async function auth(op, b, req, res) {
     return {};
   }
   if (op === "revoke") {
+    check(b.device==="all" || (typeof b.device==="string"&&/^[a-f0-9-]{36}$/.test(b.device)),"Invalid device");
     if (b.device === "all") run("delete from sessions where id=?", u.id);
     else run("delete from sessions where id=? and device=?", u.id, b.device);
+    if(b.device==="all"||b.device===u.device)setCookie(res,"",0);
     return {};
   }
   if (op === "qr") {
@@ -419,8 +422,13 @@ async function auth(op, b, req, res) {
   );
   if (b.id) {
     check(b.id !== u.id && typeof b.active === "boolean");
-    run("update shops set active=? where id=?", +b.active, b.id);
-    run("delete from sessions where id=?", b.id);
+    db.exec("begin immediate");
+    try{
+      run("update shops set active=? where id=?", +b.active, b.id);
+      run("delete from sessions where id=?", b.id);
+      run("delete from codes where id=?", b.id);
+      db.exec("commit");
+    }catch(e){db.exec("rollback");throw e;}
   }
   return all(
     "select name,id,email,slug,created,verified,active,lastLogin from shops",
