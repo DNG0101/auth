@@ -3,7 +3,8 @@ import qrCode from "../smart-print/qr.js";
 const route=new URLSearchParams(location.search).get("account");
 if(["create","existing"].includes(route)){
  const section=document.createElement("section");
- section.innerHTML='<h2>Browser-local shop accounts</h2><p>Educational pilot only. Create a fictional shop with a test email ending in .invalid and a new test passphrase. The account and encrypted private key stay on this browser. The public customer URL can locate this receiving device. There is no shared account registry, email verification or password recovery.</p><div id="pilot-accounts"></div>';
+ section.id="pilot-panel";
+ section.innerHTML='<span class="tag">TEST MODE</span><h1>'+(route==="create"?"Create shop":"My shops")+'</h1><p>'+(route==="create"?"Enter a fictional shop name, test email ending in .invalid and a separate test passphrase.":"Open your merchant page or share your customer link.")+'</p><p class="pilot-note">Saved only on this browser. No real credentials or personal data.</p><div id="pilot-accounts"></div>';
  document.querySelector("main").prepend(section);
  async function render(){
   const target=section.querySelector("#pilot-accounts");target.replaceChildren();
@@ -12,20 +13,22 @@ if(["create","existing"].includes(route)){
    heading.textContent=shop.name;row.append(heading);
    const url=new URL("../smart-print/?customer="+shop.slug,location.href);
    const qr=qrCode(0,"M");qr.addData(url.href);qr.make();
-   const img=new Image();img.src=qr.createDataURL(5);img.alt="Pilot customer QR";img.width=220;row.append(img);
-   for(const role of ["customer","merchant"]){
+   const img=new Image();img.src=qr.createDataURL(5);img.alt="Pilot customer QR";img.width=180;
+   const links=document.createElement("div");links.className="shop-links";row.append(links);
+   const details=document.createElement("details");details.innerHTML="<summary>Share customer link and QR</summary>";details.append(img);
+   for(const role of ["merchant","customer"]){
     const a=document.createElement("a");a.href="../smart-print/?"+role+"="+shop.slug;
-    a.textContent=role==="customer"?"Open pilot customer":"Open pilot merchant";row.append(document.createElement("br"),a);
-    const copy=document.createElement("button");copy.textContent="Copy "+role+" URL";copy.onclick=async()=>{try{await navigator.clipboard.writeText(a.href);copy.textContent="Copied";}catch{prompt("Copy URL",a.href);}};row.append(copy);
+    a.textContent=role==="customer"?"Open pilot customer":"Open pilot merchant";a.className="btn";links.append(a);
+    const copy=document.createElement("button");copy.textContent="Copy "+role+" URL";copy.onclick=async()=>{try{await navigator.clipboard.writeText(a.href);copy.textContent="Copied";}catch{prompt("Copy URL",a.href);}};details.append(copy);
    }
-   const download=document.createElement("a");download.download=shop.slug+".gif";download.href=img.src;download.textContent="Download customer QR";row.append(document.createElement("br"),download);
+   const download=document.createElement("a");download.download=shop.slug+".gif";download.href=img.src;download.textContent="Download customer QR";details.append(document.createElement("br"),download);row.append(details);
    target.append(row);
   }
-  if(!target.childElementCount)target.textContent="No browser-local accounts yet.";
+  if(!target.childElementCount)target.textContent="No shops yet.";
  }
  if(route==="create"){
   const form=document.createElement("form");
-  form.innerHTML='<label>Fictional shop name<input name="pilotName" required minlength="2" maxlength="45"></label><label>Test email ID<input name="pilotEmail" type="email" placeholder="shop@example.invalid" required autocomplete="off"></label><label>New test passphrase<input name="pilotPass" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Confirm test passphrase<input name="pilotConfirm" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><button type="submit">Create local shop account</button><output aria-live="polite"></output>';
+  form.innerHTML='<label>Fictional shop name<input name="pilotName" required minlength="2" maxlength="45"></label><label>Test email ID<input name="pilotEmail" type="email" placeholder="shop@example.invalid" required autocomplete="off"></label><label>New test passphrase<input name="pilotPass" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><label>Confirm test passphrase<input name="pilotConfirm" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label><button class="primary" type="submit">Create local shop account</button><output aria-live="polite"></output>';
   section.querySelector("#pilot-accounts").before(form);
   form.onsubmit=async e=>{
    e.preventDefault();const btn=form.querySelector("button"),out=form.querySelector("output");

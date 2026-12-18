@@ -65,3 +65,5 @@ The live /auth/?account=existing page displays the public opt-in shop directory 
 
 ### Browser-local identity pilot
 The GitHub.io creation page now offers fictional local accounts, with `.invalid` test emails and separate test passphrases. A P-256 private key is encrypted using PBKDF2-SHA256 (600,000 iterations) and AES-GCM. The customer slug includes a fingerprint of the public key. Remembered login stores a nonextractable CryptoKey in IndexedDB for up to 30 days; it is not a remote account or a protection against malicious same-origin scripts. Both repositories share the Pages origin. No actual email/password, central account registry, recovery or cross-device merchant login is provided by this mode. Do not use production data.
+
+The public pilot home now presents Create shop and My shops. Registration and saved shops are the primary screens; sample workflows are collapsed under Explore sample shops. Each saved shop has direct merchant/customer links and optional QR sharing. The local-only, non-commercial test notice remains visible.

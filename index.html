@@ -4,25 +4,38 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>Smart Print · Explore the workflow</title>
+    <title>Smart Print</title>
     <link rel="stylesheet" href="./public/style.css" />
+    <style>
+      main { max-width:740px; margin:auto; }
+      .home-actions { display:flex; flex-wrap:wrap; gap:10px; margin:20px 0 6px; }
+      .home-actions a { flex:1; text-align:center; min-width:145px; }
+      #legacy-demos { font-size:.9rem; margin:28px 0; }
+      #pilot-panel form { max-width:480px; }
+      #pilot-panel form button { width:100%; margin-top:12px; }
+      #pilot-accounts article { padding:16px; }
+      #pilot-accounts .shop-links { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+      #pilot-accounts .shop-links a { margin:0; }
+      .pilot-note { font-size:.85rem; opacity:.85; }
+      [hidden] { display:none!important; }
+    </style>
   </head>
   <body>
     <header>
       <a class="brand" href="./">◩ Smart Print</a>
       <nav>
-        <a href="?account=existing">Sample shops</a
-        ><a href="?account=create">Shop setup</a>
+        <a href="?account=existing">My shops</a
+        ><a href="?account=create">Create shop</a>
       </nav>
     </header>
     <main>
       <div class="hero">
-        <span class="tag">INTERACTIVE DEMO</span>
-        <h1>From document to pickup.</h1>
-        <p id="intro">
-          Explore a print shop from both sides. Try a quote, then follow a
-          sample order through the queue.
-        </p>
+        <span class="tag">TEST MODE</span>
+        <h1>Printing made simple.</h1>
+        <p id="intro">Share your shop link. Receive documents. Print directly.</p>
+        <div class="home-actions"><a class="btn" href="?account=create">Create shop</a><a class="btn" href="?account=existing">My shops</a></div>
+      </div>
+      <details id="legacy-demos"><summary>Explore sample shops</summary>
         <div class="row">
           <a class="btn" href="../smart-print/?customer=venkateshwara-xerox"
             >Try a customer quote →</a
@@ -30,7 +43,6 @@
             >Explore the merchant queue</a
           >
         </div>
-      </div>
       <section id="shops">
         <h2>Sample shops</h2>
         <p>Choose a shop to see its customer and merchant links.</p>
@@ -72,9 +84,8 @@
           <li>Set rates and open the queue on the receiving device.</li>
         </ol>
       </details>
-      <p>
-        Public educational pilot only. Browser-local test accounts and non-sensitive test documents are supported. Real accounts and commercial orders require the separate hosted application.
-      </p>
+      </details>
+      <p class="pilot-note">Test mode only. Use fictional shop details and non-sensitive files. Shops are saved on this browser. Real commercial use requires the hosted application.</p>
     </main>
     <footer>
       <a href="https://github.com/DNG0101/smart-print#local-launch"
@@ -83,18 +94,7 @@
     </footer>
     <script>
       const route = new URLSearchParams(location.search).get("account");
-      if (route === "create" || route === "settings")
-        document.querySelector("#setup").open = true;
-      if (route && route !== "existing") {
-        document.querySelector("h1").textContent =
-          route === "create"
-            ? "Set up a print shop."
-            : "Account services are offline.";
-        document.querySelector("#intro").textContent =
-          "This preview does not accept credentials. You can explore both sides of a sample shop below.";
-      }
-      if (route === "existing")
-        document.querySelector("h1").textContent = "Choose a sample shop.";
+      if (route === "create" || route === "existing") document.querySelector(".hero").hidden = true;
     </script>
     <script type="module" src="./shops.js"></script>
     <script type="module" src="./pilot-accounts.js"></script>
