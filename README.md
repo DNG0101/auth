@@ -51,3 +51,7 @@ Password resets consume the one-time code, replace the password digest and revok
 ## Browser-only transfer lab
 
 The advertisement page links to a genuine WebRTC sample document transfer between two browser contexts on the existing smart-print Pages URLs. Pair devices by manually exchanging SDP offer and answer codes privately. The receiving browser stores the built-in sample and allocates a local practice token in IndexedDB. This does not create a centralized merchant account, prove login or replace the production authentication API. No real passwords or customer files should be used on the public educational Pages site.
+
+### Optional Pages practice signaling
+
+Set `practiceSignalOrigin` in deployment.json to the exact HTTPS origin of a trusted Smart Print backend with PRACTICE_SIGNAL=1. Leave it null when no host exists. This enables one-time invitations to exchange WebRTC connection descriptions without manually copying them. It is separate from the real authentication service and never handles passwords or customer files. The existing manual test is unaffected. Both configuration keys are public and must contain no secrets.
