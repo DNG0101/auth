@@ -33,4 +33,11 @@ The printing process imports serve, session, shop and the database primitives di
 
 Use a private .env outside Git. Configure the paired host as explained in smart-print. HTTPS requires MAIL_FROM and either SMTP_URL or RESEND_API_KEY. SMTP takes precedence when both are present. Use TLS mail transport and a controlled sender domain. Set ADMIN_EMAIL in lowercase to a mailbox under your control. Do not reuse development databases in production. Reserve memory for two concurrent scrypt calculations at about 128 MiB each, plus the application and proxy. Rate limits live in one process. Configure upstream throttling and overwrite X-Real-IP at the trusted proxy.
 
-Run Platform checks after changes. The workflow tests the sibling project too. Deployment is opt-in and depends on the environment described in smart-print. No third-party mail or live production deployment was tested here. MFA, passkeys, suspicious-login alerts and independent security review remain outstanding.
+Run Platform checks after changes. The workflow tests the sibling project too. The Pages build publishes the static walkthrough from main. The workflow does not release a backend. No third-party mail or live production deployment was tested here. MFA, passkeys, suspicious-login alerts and independent security review remain outstanding.
+
+
+## GitHub Pages practice mode
+
+Open [Shop setup](https://dng0101.github.io/auth/?account=create) to generate a practice name, a unique pair of demo links, and a printable QR poster. Use fictional names because the name appears in the public link. [Sample shops](https://dng0101.github.io/auth/?account=existing) shows the entries saved on this browser. Removing an entry deletes the shortcut but cannot revoke the standalone link. There are no credentials, permissions or customer files in this mode.
+
+For the local full app, the profile can change its display name without changing its slug. Public shop details include an optional scaled JPEG logo and opt-in phone and WhatsApp numbers. These are visible to anyone with the shop link. The directory listing remains opt-in. Print the customer poster from the profile. Do not display the merchant link on a public poster.

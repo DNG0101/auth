@@ -210,3 +210,36 @@ progress {
     break-after: page;
   }
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1b22;
+  --card: #192b33;
+  --ink: #effafa;
+  --line: #38515a;
+  --tint: #1a413c;
+  --accent: #82dfbd;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f6f5;
+  --card: white;
+  --ink: #142f39;
+  --accent: #006855;
+  --line: #cddbd9;
+  --tint: #dcf5eb;
+}
+nav select {
+  width: auto;
+}
+@media print {
+  body > article {
+    color: black;
+    background: white;
+    border: 0;
+    text-align: center;
+  }
+  body > article img {
+    display: block;
+    margin: 1.5rem auto;
+  }
+}

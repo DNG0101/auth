@@ -40,6 +40,7 @@ export const db = new DatabaseSync(env.DB || "private.sqlite");
 db.exec(`pragma journal_mode=WAL;
 create table if not exists shops(id text primary key, slug text unique, name text, email text unique, salt text, digest blob, verified integer, active integer default 1, created integer, lastLogin integer, contact text default '', hours text default '', listed integer default 0);
 create table if not exists sessions(key text primary key, id text, device text unique, start integer, expires integer, trusted integer);
+create table if not exists branding(id text primary key,phone text,whatsapp text,logo text);
 create table if not exists codes(key text primary key,id text, purpose text, expires integer, unique(id,purpose));`);
 export const one = (q, ...a) => db.prepare(q).get(...a),
   all = (q, ...a) => db.prepare(q).all(...a),
@@ -188,7 +189,10 @@ export function shop(slug) {
     slug,
   );
   check(s, "Shop unavailable", 404);
-  return s;
+  return {
+    ...s,
+    ...one("select phone,whatsapp,logo from branding where id=?", s.id),
+  };
 }
 async function auth(op, b, req, res) {
   const email = String(b.email || "")
@@ -320,17 +324,47 @@ async function auth(op, b, req, res) {
     };
   }
   if (op === "settings") {
+    const name = b.name ?? u.name;
+    const previous = one("select * from branding where id=?", u.id);
+    const phone = b.phone ?? previous?.phone ?? "",
+      whatsapp = b.whatsapp ?? previous?.whatsapp ?? "",
+      logo = b.logo ?? previous?.logo ?? "";
+    check(
+      [phone, whatsapp].every(
+        (x) => typeof x === "string" && (!x || /^[1-9][0-9]{7,14}$/.test(x)),
+      ),
+      "Enter phone numbers with country code and digits only",
+    );
+    check(
+      typeof logo === "string" &&
+        (!logo ||
+          (logo.length < 42000 &&
+            /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(logo))),
+      "Invalid shop logo",
+    );
+    check(
+      typeof name === "string" && name.trim().length >= 2 && name.length <= 80,
+      "Check shop name",
+    );
     check(
       [b.contact, b.hours].every(
         (s) => typeof s === "string" && s.length <= 140,
       ),
     );
     run(
-      "update shops set contact=?,hours=?,listed=? where id=?",
+      "update shops set name=?,contact=?,hours=?,listed=? where id=?",
+      name,
       b.contact,
       b.hours,
       +!!b.listed,
       u.id,
+    );
+    run(
+      "insert or replace into branding values(?,?,?,?)",
+      u.id,
+      phone,
+      whatsapp,
+      logo,
     );
     return {};
   }

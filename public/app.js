@@ -76,11 +76,20 @@ async function show() {
     const pass = ["create", "login", "reset-password"].includes(op);
     main.innerHTML = `<section class="narrow"><h1>${titles[op]}</h1>${esc(shop)}<form>${op === "create" ? "<label>Shop name<input name=name required minlength=2 maxlength=80></label>" : ""}${!["verify-email", "reset-password"].includes(op) ? "<label>Email<input type=email name=email required></label>" : ""}${pass ? "<label>Password · 12–128 characters<input type=password name=password minlength=12 maxlength=128 required></label>" : ""}${op === "login" ? "<label><input type=checkbox name=remember checked> Remember me on this trusted device</label>" : ""}<button class=primary>${titles[op]}</button><output></output></form><p><a href="?account=login">Sign in</a> · <a href="?account=create">Register</a></p><a href="?account=forgot-password">Forgot password?</a> · <a href="?account=resend">Resend link</a></section>`;
     const form = main.querySelector("form");
+    if (op === "create" || op === "reset-password") {
+      const label = document.createElement("label");
+      label.innerHTML =
+        "Confirm password<input type=password required autocomplete=new-password minlength=12 maxlength=128>";
+      form.querySelector("button").before(label);
+    }
     form.onsubmit = async (e) => {
       e.preventDefault();
       const btn = form.querySelector("button");
       btn.disabled = true;
       try {
+        const confirmation = form.querySelector("[autocomplete=new-password]");
+        if (confirmation && confirmation.value !== form.elements.password.value)
+          throw Error("Passwords do not match");
         const r = await api(op, {
           ...Object.fromEntries(new FormData(form)),
           shop,
@@ -119,14 +128,47 @@ async function show() {
     }
     return;
   }
-  main.innerHTML = `<h1>${esc(u.name)}</h1>${esc(u.email)} · <small>${u.id}</small><div class=grid></div><section><h2>Public shop details</h2><label>Contact or address<input id=contact maxlength=140 value="${esc(u.contact)}"></label><label>Opening hours<input id=hours maxlength=140 value="${esc(u.hours)}"></label><label><input id=listed type=checkbox ${u.listed ? "checked" : ""}> Include in public directory</label></section><details><summary>Signed-in devices</summary></details>${u.admin ? '<a href="?account=admin">Admin</a>' : ""}`;
+  main.innerHTML = `<h1>${esc(u.name)}</h1>${esc(u.email)} · <small>${u.id}</small><div class=grid></div><section><h2>Public shop details</h2><label>Shop name<input id=shopname minlength=2 maxlength=80 value="${esc(u.name)}"></label><small>Changing the display name keeps your existing links and QR codes.</small><label>Public phone with country code<input type=tel id=phone placeholder="91…" value="${esc(u.phone)}"></label><label>Public WhatsApp number with country code<input type=tel id=whatsapp placeholder="91…" value="${esc(u.whatsapp)}"></label><label>Public shop logo · PNG or JPEG<input id=logo type=file accept="image/jpeg,image/png"></label><label><input id=removeLogo type=checkbox> Remove logo</label><label>Address<input id=contact maxlength=140 value="${esc(u.contact)}"></label><label>Opening hours<input id=hours maxlength=140 value="${esc(u.hours)}"></label><label><input id=listed type=checkbox ${u.listed ? "checked" : ""}> Include in public directory</label></section><details><summary>Signed-in devices</summary></details>${u.admin ? '<a href="?account=admin">Admin</a>' : ""}`;
+  if (u.logo) {
+    const logo = new Image();
+    logo.alt = "Shop logo";
+    logo.src = u.logo;
+    main.prepend(logo);
+  }
   action(main.querySelector("section"), "Save details", async (btn) => {
+    let logo = document.querySelector("#removeLogo").checked
+      ? ""
+      : u.logo || "";
+    const file = document.querySelector("#logo").files[0];
+    if (file && !document.querySelector("#removeLogo").checked) {
+      if (
+        !["image/jpeg", "image/png"].includes(file.type) ||
+        file.size > 4 * 1048576
+      )
+        throw Error("Select a PNG or JPEG under 4 MiB");
+      const img = await createImageBitmap(file);
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 128;
+      const scale = 128 / Math.max(img.width, img.height),
+        w = img.width * scale,
+        h = img.height * scale;
+      const ctx = tile.getContext("2d");
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.drawImage(img, (128 - w) / 2, (128 - h) / 2, w, h);
+      img.close();
+      logo = tile.toDataURL("image/jpeg", 0.84);
+    }
     await api("settings", {
+      logo,
+      phone: document.querySelector("#phone").value.trim(),
+      whatsapp: document.querySelector("#whatsapp").value.trim(),
+      name: document.querySelector("#shopname").value.trim(),
       contact: document.querySelector("#contact").value,
       hours: document.querySelector("#hours").value,
       listed: document.querySelector("#listed").checked,
     });
-    btn.textContent = "Saved";
+    location.reload();
   });
   for (const s of u.sessions) {
     const p = document.createElement("p");
@@ -154,6 +196,40 @@ async function show() {
       await navigator.clipboard.writeText(link);
       btn.textContent = "Copied";
     });
+    if (role === "customer") {
+      const share = document.createElement("a");
+      share.href =
+        "https://wa.me/?text=" + encodeURIComponent(u.name + " " + link);
+      share.textContent = "Share via WhatsApp";
+      share.rel = "noopener noreferrer";
+      share.target = "_blank";
+      el.append(share);
+      action(el, "Print shop poster", async () => {
+        const poster = document.createElement("article");
+        poster.innerHTML =
+          "<h1>" +
+          esc(u.name) +
+          '</h1><h2>Scan to send your print job</h2><img alt="Customer QR" width="360" src="' +
+          src +
+          '"><p>' +
+          esc(link) +
+          "</p><p>" +
+          esc(u.hours) +
+          " " +
+          esc(u.contact) +
+          "</p>";
+        poster.querySelector("img").style.breakAfter = "auto";
+        await poster.querySelector("img").decode();
+        document.body.append(poster);
+        main.hidden = true;
+        try {
+          window.print();
+        } finally {
+          poster.remove();
+          main.hidden = false;
+        }
+      });
+    }
     if (navigator.share)
       action(el, "Share", () => navigator.share({ url: link }));
   }

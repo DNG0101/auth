@@ -37,7 +37,22 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   const me = await call("me");
   assert.equal(me.slug, "test-shop");
   assert(!me.digest);
-  await call("settings", { listed: true, hours: "9–5", contact: "" });
+  await call(
+    "settings",
+    { listed: true, hours: "9–5", contact: "", phone: "invalid" },
+    400,
+  );
+  await call("settings", {
+    listed: true,
+    hours: "9–5",
+    contact: "",
+    name: "Test Shop Updated",
+    phone: "910000000000",
+  });
+  const updated = await call("me");
+  assert.equal(updated.slug, "test-shop");
+  assert.equal(updated.name, "Test Shop Updated");
+  assert.equal(updated.phone, "910000000000");
   assert(!JSON.stringify(await call("existing")).includes(email));
   await call("forgot-password", { email });
   const newPass = crypto.randomUUID();
