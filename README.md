@@ -55,3 +55,7 @@ The advertisement page links to a genuine WebRTC sample document transfer betwee
 ### Optional Pages practice signaling
 
 Set `practiceSignalOrigin` in deployment.json to the exact HTTPS origin of a trusted Smart Print backend with PRACTICE_SIGNAL=1. Leave it null when no host exists. This enables one-time invitations to exchange WebRTC connection descriptions without manually copying them. It is separate from the real authentication service and never handles passwords or customer files. The existing manual test is unaffected. Both configuration keys are public and must contain no secrets.
+
+### Workflow troubleshooting
+
+The main branch is the current source of truth. GitHub's branch-based Pages deployment can cancel a superseded run if another push arrives before publication. Do not rerun old deployments just to turn historical entries green; verify the newest main commit instead. The platform check waits for the local preview server before starting browser tests, cleans up that server on exit, and tests both manual and automatic practice connections. The Pages site is plain static HTML/JavaScript and includes .nojekyll to avoid unnecessary Jekyll processing. Changes to Pages publishing settings are not required. See [Smart Print Actions](https://github.com/DNG0101/smart-print/actions) for the independent live PeerJS check and production container checks.

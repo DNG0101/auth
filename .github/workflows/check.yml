@@ -34,7 +34,18 @@ jobs:
             npm test
             cd ..
           done
-          CHROME=$(which google-chrome) node smart-print/tests/browser.mjs
+          export CHROME="$(command -v google-chrome)"
+          node smart-print/tests/browser.mjs
           python3 -m http.server 8008 --bind 127.0.0.1 &
-          trap 'kill "$!"' EXIT
-          CHROME=$(which google-chrome) node smart-print/tests/demo.mjs
+          preview_pid=$!
+          cleanup() {
+            local result=$?
+            kill "$preview_pid" 2>/dev/null || true
+            wait "$preview_pid" 2>/dev/null || true
+            return "$result"
+          }
+          trap cleanup EXIT
+          curl --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 -fsS http://127.0.0.1:8008/smart-print/ >/dev/null
+          node smart-print/tests/demo.mjs
+          node smart-print/tests/peer-practice.mjs
+          node smart-print/tests/auto-practice.mjs
