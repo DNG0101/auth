@@ -27,7 +27,7 @@ Same-origin JSON POST under /api/v1/auth/. Send the exact configured Origin. Res
 | revoke / logout | device identifier or all, or end current session |
 | admin | list accounts or send id and active boolean |
 
-The printing process imports serve, session, shop and the database primitives directly. There is one trusted runtime and no second password store. The shops table holds UUID, unique slug and email, scrypt digest with random salt, public fields and account status. Sessions and email codes store SHA-256 digests of random secrets. SQLite schema creation runs at startup. Trusted sessions renew on profile access after half their idle lifetime, bounded by absolute expiry. Default limits are 30 and 90 days. Ordinary sessions use browser-session cookies with an eight-hour server limit.
+The printing process imports serve, session, shop and the database primitives directly. There is one trusted runtime and no second password store. The shops table holds UUID, unique slug and email, scrypt digest with random salt, public fields and account status. Sessions and email codes store SHA-256 digests of random secrets. SQLite schema creation runs at startup. Trusted sessions renew on profile access and compatible merchant queue heartbeats after half their idle lifetime, bounded by absolute expiry. Renewal retains the existing device identifier and session secret so ongoing document transfers and concurrent tabs are not invalidated; login generates a fresh secret and logout/reset/revocation invalidate it. Default limits are 30 and 90 days. Ordinary sessions use browser-session cookies with an eight-hour server limit.
 
 ## Operations
 
@@ -41,3 +41,7 @@ Run Platform checks after changes. The workflow tests the sibling project too. T
 Open [Shop setup](https://dng0101.github.io/auth/?account=create) to generate a practice name, a unique pair of demo links, and a printable QR poster. Use fictional names because the name appears in the public link. [Sample shops](https://dng0101.github.io/auth/?account=existing) shows the entries saved on this browser. Removing an entry deletes the shortcut but cannot revoke the standalone link. There are no credentials, permissions or customer files in this mode.
 
 For the local full app, the profile can change its display name without changing its slug. Public shop details include an optional scaled JPEG logo and opt-in phone and WhatsApp numbers. These are visible to anyone with the shop link. The directory listing remains opt-in. Print the customer poster from the profile. Do not display the merchant link on a public poster.
+
+## Connect the public preview to an existing live deployment
+
+After the paired HTTPS service passes its production checks, set `origin` in `deployment.json` to its exact HTTPS origin (no trailing slash or path). Both Pages previews will then show an explicit link to the actual service, preserving supported account/customer/merchant routes. Leave it null until a real host exists. The previews never collect live credentials or documents, and no secrets belong in this file.

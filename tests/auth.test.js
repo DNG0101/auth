@@ -37,6 +37,14 @@ test("Verification, slug ownership, reset and revocation", async (t) => {
   const me = await call("me");
   assert.equal(me.slug, "test-shop");
   assert(!me.digest);
+  const oldCookie = cookie;
+  const nearExpiry = Date.now() + 60_000;
+  run("update sessions set expires=? where device=?", nearExpiry, me.device);
+  const renewed = await call("me");
+  assert.equal(cookie, oldCookie, "renewal must not disconnect open sockets");
+  assert.equal(renewed.device, me.device, "receiving device must stay stable");
+  assert(renewed.sessions.find((s) => s.device === me.device).expires > nearExpiry);
+  await call("me", [], 400);
   await call(
     "settings",
     { listed: true, hours: "9–5", contact: "", phone: "invalid" },

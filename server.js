@@ -56,13 +56,13 @@ const secret = () => randomBytes(32).toString("hex"),
 const idle = Number(env.IDLE_DAYS || 30) * day,
   absolute = Number(env.MAX_DAYS || 90) * day;
 check(idle > 0 && absolute >= idle && Number.isFinite(absolute));
-const key = (req) =>
-  hash(
-    (req.headers.cookie || "")
-      .split("; ")
-      .find((v) => v.startsWith(cookie + "="))
-      ?.slice(cookie.length + 1) || "",
-  );
+const sessionToken = (req) =>
+  (req.headers.cookie || "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(cookie + "="))
+    ?.slice(cookie.length + 1) || "";
+const key = (req) => hash(sessionToken(req));
 export function session(req, slug) {
   const user = one(
     "select shops.*,device,start,trusted,expires from sessions join shops using(id) where key=? and expires>? and verified and active",
@@ -96,6 +96,23 @@ function issue(res, id, trusted, start = Date.now()) {
     token,
     trusted ? Math.floor((expires - Date.now()) / 1000) : null,
   );
+}
+// Extend a trusted session without invalidating its existing WebSockets or
+// changing the receiving device identifier. Login still creates a new secret.
+export function renewSession(req, res, user) {
+  const now = Date.now();
+  if (!user.trusted || user.expires - now >= idle / 2) return;
+  const expires = Math.min(user.start + absolute, now + idle);
+  if (expires <= user.expires) return;
+  const updated = run(
+    "update sessions set expires=? where key=? and expires>? and device=?",
+    expires,
+    key(req),
+    now,
+    user.device,
+  );
+  if (updated.changes)
+    setCookie(res, sessionToken(req), Math.floor((expires - now) / 1000));
 }
 function setCookie(res, value, age) {
   res.setHeader(
@@ -303,13 +320,7 @@ async function auth(op, b, req, res) {
   const u = session(req),
     admin = u.email === env.ADMIN_EMAIL;
   if (op === "me") {
-    if (
-      u.trusted &&
-      u.expires - now < idle / 2 &&
-      u.expires < u.start + absolute &&
-      run("delete from sessions where key=?", key(req)).changes
-    )
-      issue(res, u.id, true, u.start);
+    renewSession(req, res, u);
     return {
       ...shop(u.slug),
       email: u.email,
@@ -462,7 +473,7 @@ export function serve(print, assets = {}) {
         check(body.length <= 65536);
       }
       const b = JSON.parse(body);
-      check(b && typeof b === "object");
+      check(b && typeof b === "object" && !Array.isArray(b));
       const [, api, v, group, op, ...tail] = path.split("/");
       check(api === "api" && v === "v1" && !tail.length);
       const handler =
@@ -473,6 +484,7 @@ export function serve(print, assets = {}) {
       res.end(JSON.stringify(result));
     } catch (e) {
       res.statusCode = e.status || (e instanceof SyntaxError ? 400 : 500);
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
       res.end(
         JSON.stringify({
           error: e.status ? e.message : "Request failed",
